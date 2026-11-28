@@ -6,6 +6,7 @@ const jayson = require('./../promise');
 const jaysonPromise = require('./../promise');
 const support = require('./support');
 const jaysonPromiseBrowserClient = require('./../promise/lib/client/browser');
+const jaysonBrowserClient = require('./../lib/client/browser');
 
 describe('jayson/promise', function () {
   describe('server', function () {
@@ -33,6 +34,26 @@ describe('jayson/promise', function () {
   });
 
   describe('client', function () {
+    it('should preserve the browser client prototype chain', function () {
+      const callServerPromise = function () {
+        return Promise.resolve();
+      };
+
+      jaysonPromiseBrowserClient(callServerPromise).should.be.instanceof(jaysonPromiseBrowserClient);
+      jaysonPromiseBrowserClient(callServerPromise).should.be.instanceof(jaysonBrowserClient);
+      new jaysonPromiseBrowserClient(callServerPromise).should.be.instanceof(jaysonPromiseBrowserClient);
+      new jaysonPromiseBrowserClient(callServerPromise).should.be.instanceof(jaysonBrowserClient);
+    });
+
+    it('should dispatch a null-id notification', function () {
+      const server = jaysonPromise.Server(support.server.methods(), support.server.options());
+      const client = jaysonPromise.Client(server, { notificationIdNull: true });
+
+      return client.request('add', [3, 4], null).then(function (response) {
+        should(response).not.exist;
+      });
+    });
+
     // auto-generated test-suite
     const suites = {
       regular: {
@@ -240,6 +261,14 @@ describe('jayson/promise', function () {
             should(request.id).be.a.string;
             should(request.method).equal('add');
             should(request.params).eql([1, 2]);
+          });
+
+          it('should dispatch a raw request object', function () {
+            const request = client.request('add', [1, 2], undefined, false);
+
+            return client.request(request).then(function (response) {
+              should(response).containDeep({ id: request.id, result: 3 });
+            });
           });
 
           it('should accept an array of requests and make a batch', function () {

@@ -45,7 +45,7 @@
     "coverage": "nyc mocha",
     "coveralls": "nyc npm test && nyc report --reporter=text-lcov | coveralls",
     "docs": "jsdoc -t node_modules/ink-docstrap/template -R README.md -c ./jsdoc.conf.json",
-    "lint": "biome check --files-ignore-unknown=true index.js bin lib promise examples test typescript"
+    "lint": "biome check --files-ignore-unknown=true index.js index.d.ts bin lib promise examples test typescript"
   },
   "dependencies": {
     "@types/connect": "^3.4.33",

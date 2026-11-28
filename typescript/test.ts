@@ -1,9 +1,12 @@
 import { Express } from 'express-serve-static-core';
 import WebSocket from 'isomorphic-ws';
 import * as jayson from './..';
-import jaysonBrowserClient from './../lib/client/browser';
+
+import jaysonBrowserClient = require('./../lib/client/browser');
+
 import * as jaysonPromise from './../promise';
-import jaysonPromiseBrowserClient from './../promise/lib/client/browser';
+
+import jaysonPromiseBrowserClient = require('./../promise/lib/client/browser');
 
 /**
  * This file contains tests for the typescript type definitions.
@@ -153,8 +156,14 @@ export function test_example_9() {
   ];
 
   client.request(batch).then(function (responses) {
-    console.log(responses[0].result); // 15
-    console.log(responses[1].result); // 35
+    if (responses) {
+      if ('result' in responses[0]) {
+        console.log(responses[0].result); // 15
+      }
+      if ('result' in responses[1]) {
+        console.log(responses[1].result); // 35
+      }
+    }
   });
 }
 
@@ -682,14 +691,14 @@ export function test_MethodPromise() {
   const fn1: jaysonPromise.MethodHandlerType = async function (
     args: jaysonPromise.RequestParamsLike,
     context: object,
-    callback: jaysonPromise.JSONRPCCallbackTypePlain
+    callback: jaysonPromise.MethodExecuteCallbackType
   ): Promise<jaysonPromise.JSONRPCResultLike> {
     return {};
   };
 
   const fn2: jaysonPromise.MethodHandlerType = function (
     args: jaysonPromise.RequestParamsLike,
-    callback: jaysonPromise.JSONRPCCallbackTypePlain
+    callback: jaysonPromise.MethodExecuteCallbackType
   ) {
     callback(null, {});
   };
@@ -702,14 +711,14 @@ export function test_Method() {
   const fn1: jayson.MethodHandlerType = function (
     args: jayson.RequestParamsLike,
     context: object,
-    callback: jayson.JSONRPCCallbackTypePlain
+    callback: jayson.MethodExecuteCallbackType
   ) {
     callback(this.error(-32602));
   };
 
   const fn2: jayson.MethodHandlerType = function (
     args: jayson.RequestParamsLike,
-    callback: jayson.JSONRPCCallbackTypePlain
+    callback: jayson.MethodExecuteCallbackType
   ) {
     callback(null, {});
   };
@@ -742,13 +751,10 @@ export function test_Utils() {
     generator: (): number => Math.random(),
   });
 
-  jayson.Utils.request(
-    'add',
-    {},
-    {
-      generator: (): number => Math.random(),
-    }
-  );
+  jayson.Utils.request('ping');
+  jayson.Utils.request('add', {}, undefined, {
+    generator: (request, options): number => request.method.length + (options.version || 0),
+  });
 
   jayson.Utils.generateId();
 
@@ -799,7 +805,7 @@ export function test_clientBrowser() {
   client.request(
     'multiply',
     [5, 5],
-    function (err?: Error | null, error?: jayson.JSONRPCErrorLike, result?: jayson.JSONRPCResultLike) {
+    function (err?: Error | null, error?: jayson.JSONRPCErrorLike | null, result?: jayson.JSONRPCResultLike) {
       if (err) {
         throw err;
       }
@@ -810,7 +816,7 @@ export function test_clientBrowser() {
     'multiply',
     [5, 5],
     '2',
-    function (err?: Error | null, error?: jayson.JSONRPCErrorLike, result?: jayson.JSONRPCResultLike) {
+    function (err?: Error | null, error?: jayson.JSONRPCErrorLike | null, result?: jayson.JSONRPCResultLike) {
       if (err) {
         throw err;
       }
@@ -819,7 +825,7 @@ export function test_clientBrowser() {
   );
   const r1 = client.request('multiply', { asdf: true });
   const r2 = client.request('multiply', [3, 9]);
-  client.request([r1, r2], function (err: jayson.JSONRPCErrorLike, results?: Array<jayson.JSONRPCResultLike>) {
+  client.request([r1, r2], function (err?: Error | null, results?: Array<jayson.JSONRPCResponse>) {
     if (err) {
       throw err;
     }
@@ -874,7 +880,9 @@ export async function test_server_and_method_callp() {
   const response = await server.callp(request).catch((err) => {
     console.error(err);
   });
-  console.log(response.result);
+  if (response && 'result' in response) {
+    console.log(response.result);
+  }
 }
 
 export async function test_server_and_method_callp_promise() {
@@ -885,7 +893,9 @@ export async function test_server_and_method_callp_promise() {
   const response = await server.callp(request).catch((err) => {
     console.error(err);
   });
-  console.log(response.result);
+  if (response && 'result' in response) {
+    console.log(response.result);
+  }
 }
 
 export function test_websocket() {
@@ -932,6 +942,89 @@ export async function test_differentCases() {
   // jayson.Client(server); // gives error
   jayson.Utils.response(null, null, 1, 2);
   jayson.utils.response(null, null, 1, 2);
+}
+
+export function test_declaration_discrepancies() {
+  const versionOneRequest: jayson.JSONRPCVersionOneRequest = { method: 'notify', params: [], id: null };
+  const versionTwoRequest: jayson.JSONRPCVersionTwoRequest = { jsonrpc: '2.0', method: 'ping' };
+  const versionTwoResponse: jayson.JSONRPCVersionTwoResponse = { jsonrpc: '2.0', id: null, result: 1 };
+  const error = jayson.Server().error(-32000, undefined, 'details');
+  error.data = null;
+
+  jayson.Utils.JSON.stringify(42, null, function () {});
+  jayson.Utils.JSON.parse<number>('42', null, function (err, value) {
+    if (!err && value) {
+      value.toFixed();
+    }
+  });
+
+  jayson.Utils.request('generated', [], undefined, {
+    generator: (request, options) => request.method + (options.version || 2),
+  });
+
+  // @ts-expect-error JSON-RPC 2 uses the literal version "2.0"
+  const _invalidVersion: jayson.JSONRPCVersionTwoRequest = { jsonrpc: '3.0', method: 'ping' };
+  // @ts-expect-error the third Utils.request argument is an id, not options
+  jayson.Utils.request('ping', [], { version: 1 });
+
+  const callbackClient = jayson.Client();
+  callbackClient.request(versionTwoRequest, function () {});
+  jayson.Client.http('http://localhost:3000');
+  new jayson.Client.https('https://localhost:3000');
+  jayson.Client.tcp('/tmp/jayson.sock');
+  new jayson.Client.tls('/tmp/jayson.sock');
+  jayson.Client.http({ encoding: 'utf8' });
+
+  const promiseClient = jaysonPromise.Client();
+  promiseClient.request(versionTwoRequest);
+  promiseClient.request('notify', [], null);
+  promiseClient.request('notify', [], null, false);
+  promiseClient.request([versionOneRequest, versionTwoRequest]).then(function (responses) {
+    if (responses) {
+      responses.map((response) => response.id);
+    }
+  });
+  jaysonPromise.Client.http('http://localhost:3000');
+  new jaysonPromise.Client.tcp('/tmp/jayson.sock');
+  // @ts-expect-error promise browser clients use the documented deep entry point
+  jaysonPromise.Client.browser;
+
+  const tlsOptions: jayson.TlsServerOptions = { delimiter: '\n', version: 1 };
+  jayson.Server().tls(tlsOptions);
+
+  const callbackBrowser = jaysonBrowserClient(function (request, callback) {
+    callback(undefined, request);
+  });
+  new jaysonBrowserClient(function (_request, callback) {
+    callback();
+  });
+  callbackBrowser.request(versionTwoRequest, function () {});
+
+  const promiseBrowser = jaysonPromiseBrowserClient(function () {
+    return Promise.resolve(undefined);
+  });
+  new jaysonPromiseBrowserClient(function () {
+    return Promise.resolve('{}');
+  });
+  promiseBrowser.request(versionTwoRequest);
+  promiseBrowser.request('notify', [], null);
+  promiseBrowser.request('notify', [], null, false);
+
+  const router: jayson.ServerRouterFunction = function () {
+    return undefined;
+  };
+  new jayson.Server({}, { router });
+  const maybeMethod = jayson.Server().getMethod('missing');
+  if (maybeMethod instanceof jayson.Method) {
+    maybeMethod.getHandler();
+  }
+
+  const ws = jayson.Client.websocket({ url: 'ws://localhost:12345' });
+  ws.ws.on('open', function () {});
+  ws.unlisten();
+  jayson.Server().websocket({ noServer: true }).close();
+
+  void versionTwoResponse;
 }
 
 export function test_constructors() {

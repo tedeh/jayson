@@ -25,7 +25,7 @@ const PromiseClientBrowser = function (callServerPromise, options) {
   this.request = promiseUtils.wrapClientRequestMethod(this.request.bind(this));
 };
 
-// let's hope this ancient method of inheriting works the way I remember it.
-PromiseClientBrowser.prototype = ClientBrowser.prototype;
+PromiseClientBrowser.prototype = Object.create(ClientBrowser.prototype);
+PromiseClientBrowser.prototype.constructor = PromiseClientBrowser;
 
 module.exports = PromiseClientBrowser;

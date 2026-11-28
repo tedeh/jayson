@@ -23,51 +23,61 @@ export interface UtilsJSONStringifyOptions {
   replacer?: Function;
 }
 
+export type JSONRPCVersion = 1 | 2;
+
 export interface GenerateRequestOptions {
-  version?: number;
+  version?: JSONRPCVersion;
   notificationIdNull?: boolean;
   generator?: IDGenerator;
 }
 
+export type JSONRPCParams = Array<any> | object;
+
+export interface GeneratedRequest {
+  jsonrpc?: '2.0';
+  method: string;
+  params?: JSONRPCParams;
+}
+
+export type IDGenerator = (request: GeneratedRequest, options: GenerateRequestOptions) => JSONRPCIDLike;
+
+type ParseStreamOnRequest = (err?: Error, data?: unknown) => void;
+type ParseBodyCallback = (err?: Error, obj?: unknown) => void;
+
 export declare class Utils {
-  static request(method: string, params: RequestParamsLike, options?: GenerateRequestOptions): JSONRPCRequest;
   static request(
     method: string,
-    params: RequestParamsLike,
-    id?: JSONRPCIDLike | null | undefined,
+    params?: RequestParamsLike,
+    id?: JSONRPCIDLike | null,
     options?: GenerateRequestOptions
   ): JSONRPCRequest;
 
   static response(
-    error: JSONRPCError | undefined | null,
-    result: JSONRPCResultLike | undefined | null,
-    id: JSONRPCIDLike | null | undefined,
-    version?: number
-  ): JSONRPCVersionTwoResponse;
-  static response(
-    error: JSONRPCError | undefined | null,
-    result: JSONRPCResultLike | undefined | null,
-    id: JSONRPCIDLike | null | undefined,
-    version: 2
-  ): JSONRPCVersionTwoResponse;
-  static response(
-    error: JSONRPCError | undefined | null,
+    error: unknown,
     result: JSONRPCResultLike | undefined | null,
     id: JSONRPCIDLike | null | undefined,
     version: 1
   ): JSONRPCVersionOneResponse;
+  static response(
+    error: JSONRPCError | undefined | null,
+    result: JSONRPCResultLike | undefined | null,
+    id: JSONRPCIDLike | null | undefined,
+    version?: 2
+  ): JSONRPCVersionTwoResponse;
+  static response(
+    error: JSONRPCError | undefined | null,
+    result: JSONRPCResultLike | undefined | null,
+    id: JSONRPCIDLike | null | undefined,
+    version: JSONRPCVersion
+  ): JSONRPCResponse;
 
   static generateId(): string;
 
   static merge(...objs: object[]): object;
 
-  static parseStream(
-    stream: Stream,
-    options: UtilsJSONParseOptions,
-    onRequest: (err?: Error, data?: any) => void
-  ): void;
+  static parseStream(stream: Stream, options: UtilsJSONParseOptions, onRequest: ParseStreamOnRequest): void;
 
-  static parseBody(stream: Stream, options: UtilsJSONParseOptions, callback: (err?: Error, obj?: any) => void): void;
+  static parseBody(stream: Stream, options: UtilsJSONParseOptions, callback: ParseBodyCallback): void;
 
   static getHttpListener(self: http.Server, server: Server): Function;
 
@@ -98,13 +108,13 @@ export declare class Utils {
 export declare class utils extends Utils {}
 
 type UtilsJSON = {
-  parse(
+  parse<T = unknown>(
     str: string,
     options: UtilsJSONParseOptions | null | undefined,
-    callback: (err?: Error, obj?: object) => void
+    callback: (err?: Error, obj?: T) => void
   ): void;
   stringify(
-    obj: object,
+    obj: unknown,
     options: UtilsJSONStringifyOptions | null | undefined,
     callback: (err?: Error, str?: string) => void
   ): void;
@@ -123,12 +133,12 @@ type UtilsResponse = {
   isValidResponse(response: any, version?: number): boolean;
 };
 
-export type RequestParamsLike = Array<any> | object | undefined;
+export type RequestParamsLike = JSONRPCParams | null | undefined;
 
 export interface JSONRPCError {
   code: number;
   message: string;
-  data?: object;
+  data?: unknown;
 }
 
 export type JSONRPCErrorLike = Error | JSONRPCError;
@@ -136,38 +146,40 @@ export type JSONRPCErrorLike = Error | JSONRPCError;
 export interface JSONRPCVersionOneRequest {
   method: string;
   params: Array<any>;
-  id: JSONRPCIDLike;
+  id: JSONRPCIDLike | null;
 }
 
 export interface JSONRPCVersionTwoRequest {
-  jsonrpc: string;
+  jsonrpc: '2.0';
   method: string;
-  params: RequestParamsLike;
+  params?: JSONRPCParams;
   id?: JSONRPCIDLike | null;
 }
+
+export type JSONRPCRequest = JSONRPCVersionOneRequest | JSONRPCVersionTwoRequest;
 
 export interface JSONRPCVersionOneResponseWithResult {
   result: any;
   error: null;
-  id: any;
+  id: JSONRPCIDLike | null;
 }
 
 export interface JSONRPCVersionOneResponseWithError {
   result: null;
-  error: object;
-  id: any;
+  error: unknown;
+  id: JSONRPCIDLike | null;
 }
 
 export type JSONRPCVersionOneResponse = JSONRPCVersionOneResponseWithError | JSONRPCVersionOneResponseWithResult;
 
 export interface JSONRPCVersionTwoResponseWithResult {
-  jsonrpc: string;
+  jsonrpc: '2.0';
   result: any;
   id: JSONRPCIDLike | null;
 }
 
 export interface JSONRPCVersionTwoResponseWithError {
-  jsonrpc: string;
+  jsonrpc: '2.0';
   error: JSONRPCError;
   id: JSONRPCIDLike | null;
 }
@@ -177,37 +189,39 @@ export type JSONRPCVersionTwoResponse = JSONRPCVersionTwoResponseWithResult | JS
 export type JSONRPCResponseWithError = JSONRPCVersionOneResponseWithError | JSONRPCVersionTwoResponseWithError;
 export type JSONRPCResponseWithResult = JSONRPCVersionOneResponseWithResult | JSONRPCVersionTwoResponseWithResult;
 export type JSONRPCResponse = JSONRPCVersionOneResponse | JSONRPCVersionTwoResponse;
+export type JSONRPCBatchResponse = Array<JSONRPCResponse>;
+export type ServerCallResponse = JSONRPCResponseWithResult | JSONRPCBatchResponse | undefined;
 
 export type JSONRPCIDLike = number | string;
-
-export type JSONRPCRequest = JSONRPCVersionOneRequest | JSONRPCVersionTwoRequest;
 
 export type JSONRPCRequestLike = JSONRPCRequest | string;
 
 export type JSONRPCResultLike = any;
 
 export interface JSONRPCCallbackTypePlain {
-  (err?: JSONRPCErrorLike | null, result?: JSONRPCResultLike): void;
+  (err?: Error | null, response?: JSONRPCResponse): void;
 }
 
 export interface JSONRPCCallbackTypeSugared {
-  (err?: Error | null, error?: JSONRPCErrorLike, result?: JSONRPCResultLike): void;
+  (err?: Error | null, error?: any, result?: JSONRPCResultLike): void;
 }
 
-type JSONRPCCallbackType = JSONRPCCallbackTypePlain | JSONRPCCallbackTypeSugared;
+export type JSONRPCCallbackType = JSONRPCCallbackTypePlain | JSONRPCCallbackTypeSugared;
 
 export interface JSONRPCCallbackTypeBatchPlain {
-  (err: JSONRPCErrorLike, results?: Array<JSONRPCResultLike>): void;
+  (err?: Error | null, responses?: JSONRPCBatchResponse): void;
 }
 
 export interface JSONRPCCallbackTypeBatchSugared {
-  (err: Error, errors?: Array<JSONRPCErrorLike>, results?: Array<JSONRPCResultLike>): void;
+  (err?: Error | null, errors?: Array<JSONRPCResponseWithError>, results?: Array<JSONRPCResponseWithResult>): void;
 }
 
-type JSONRPCCallbackTypeBatch = JSONRPCCallbackTypeBatchPlain | JSONRPCCallbackTypeBatchSugared;
+export type JSONRPCCallbackTypeBatch = JSONRPCCallbackTypeBatchPlain | JSONRPCCallbackTypeBatchSugared;
+
+export type MethodExecuteCallbackType = (err?: unknown, result?: JSONRPCResultLike) => void;
 
 export interface MethodHandler {
-  (this: Server, args: RequestParamsLike, callback: JSONRPCCallbackTypePlain): Promise<JSONRPCResultLike> | void;
+  (this: Server, args: RequestParamsLike, callback: MethodExecuteCallbackType): PromiseLike<JSONRPCResultLike> | void;
 }
 
 export interface MethodHandlerContext {
@@ -215,12 +229,11 @@ export interface MethodHandlerContext {
     this: Server,
     args: RequestParamsLike,
     context: object,
-    callback: JSONRPCCallbackTypePlain
-  ): Promise<JSONRPCResultLike> | void;
+    callback: MethodExecuteCallbackType
+  ): PromiseLike<JSONRPCResultLike> | void;
 }
 
 export type MethodHandlerType = MethodHandlerContext | MethodHandler;
-
 export type MethodOptionsParamsLike = Array<any> | Object | object;
 
 export interface MethodOptions {
@@ -228,10 +241,6 @@ export interface MethodOptions {
   useContext?: boolean;
   params?: MethodOptionsParamsLike;
 }
-
-export type MethodExecuteCallbackType = {
-  (err?: Error | null, result?: JSONRPCResultLike): void;
-};
 
 type MethodConstructor = ConstructorOf<
   Method,
@@ -241,29 +250,23 @@ type MethodConstructor = ConstructorOf<
 export interface Method {
   getHandler(): MethodHandlerType;
   setHandler(handler: MethodHandlerType): void;
-  execute(server: Server, requestParams: RequestParamsLike, callback: MethodExecuteCallbackType): any | Promise<any>;
-  execute(
-    server: Server,
-    requestParams: RequestParamsLike,
-    context: object,
-    callback: MethodExecuteCallbackType
-  ): any | Promise<any>;
+  execute(server: Server, requestParams: RequestParamsLike, callback: MethodExecuteCallbackType): any;
+  execute(server: Server, requestParams: RequestParamsLike, context: object, callback: MethodExecuteCallbackType): any;
 }
 
 export declare const Method: MethodConstructor;
 
-// lowercase Method
 export type method = Method;
 export declare const method: MethodConstructor;
 
 export type MethodLike = Function | Method | Client;
 
-export type ServerRouterFunction = (this: Server, method: string, params: RequestParamsLike) => MethodLike;
+export type ServerRouterFunction = (this: Server, method: string, params: RequestParamsLike) => MethodLike | undefined;
 
 export interface ServerOptions {
   useContext?: boolean;
   params?: MethodOptionsParamsLike;
-  version?: number;
+  version?: JSONRPCVersion;
   reviver?: JSONParseReviver;
   replacer?: JSONStringifyReplacer;
   encoding?: string;
@@ -272,12 +275,17 @@ export interface ServerOptions {
   maxBatchLength?: number;
 }
 
-export type ServerCallCallbackType = {
-  (err?: JSONRPCResponseWithError | null, result?: JSONRPCResponseWithResult): void;
-};
+export type ServerCallCallbackType = (
+  err?: JSONRPCResponseWithError | null,
+  response?: JSONRPCResponseWithResult
+) => void;
+export type ServerBatchCallCallbackType = (
+  err?: JSONRPCResponseWithError | null,
+  response?: JSONRPCBatchResponse
+) => void;
 
 export interface MethodMap {
-  [methodName: string]: Method;
+  [methodName: string]: Method | Client;
 }
 
 type ServerConstructor = ConstructorOf<
@@ -298,27 +306,26 @@ export interface Server extends events.EventEmitter {
   https(options?: HttpsServerOptions): HttpsServer;
   tcp(options?: TcpServerOptions): TcpServer;
   tls(options?: TlsServerOptions): TlsServer;
-  websocket(options?: WebsocketServerOptions): WebsocketServer;
+  websocket(options: WebsocketServerOptions): WebSocket.Server;
   middleware(options?: MiddlewareServerOptions): connect.HandleFunction;
 
   method(name: string, definition: MethodLike): void;
   methods(methods: { [methodName: string]: MethodLike }): void;
   hasMethod(name: string): boolean;
   removeMethod(name: string): void;
-  getMethod(name: string): MethodLike;
-  error(code?: number, message?: string, data?: object): JSONRPCError;
-  call(request: JSONRPCRequestLike | Array<JSONRPCRequestLike>, originalCallback?: ServerCallCallbackType): void;
-  call(
-    request: JSONRPCRequestLike | Array<JSONRPCRequestLike>,
-    context: object,
-    originalCallback?: ServerCallCallbackType
-  ): void;
-  callp(request: JSONRPCRequestLike | Array<JSONRPCRequestLike>, context?: object): Promise<JSONRPCResultLike>;
+  getMethod(name: string): MethodLike | undefined;
+  error(code?: number, message?: string | null, data?: unknown): JSONRPCError;
+  call(request: JSONRPCRequestLike, originalCallback?: ServerCallCallbackType): void;
+  call(request: JSONRPCRequestLike, context: object, originalCallback?: ServerCallCallbackType): void;
+  call(request: Array<JSONRPCRequestLike>, originalCallback?: ServerBatchCallCallbackType): void;
+  call(request: Array<JSONRPCRequestLike>, context: object, originalCallback?: ServerBatchCallCallbackType): void;
+  callp(request: JSONRPCRequest, context?: object): Promise<JSONRPCResponseWithResult | undefined>;
+  callp(request: Array<JSONRPCRequestLike>, context?: object): Promise<JSONRPCBatchResponse | undefined>;
+  callp(request: string, context?: object): Promise<ServerCallResponse>;
 }
 
 export declare const Server: ServerConstructor;
 
-// lowercase Server
 export type server = Server;
 export declare const server: ServerConstructor;
 
@@ -346,7 +353,7 @@ declare class TcpServer extends net.Server {
   constructor(server: Server, options?: TcpServerOptions);
 }
 
-export interface TlsServerOptions extends tls.TlsOptions {
+export interface TlsServerOptions extends ServerOptions, tls.TlsOptions {
   delimiter?: string;
 }
 
@@ -358,50 +365,39 @@ export interface WebsocketServerOptions extends ServerOptions, WebSocket.ServerO
   wss?: WebSocket.Server;
 }
 
-declare class WebsocketServer {
-  constructor(server: Server, options?: WebsocketServerOptions);
-}
-
 type JSONParseReviver = (key: string, value: any) => any;
 type JSONStringifyReplacer = (key: string, value: any) => any;
 
-type IDGenerator = () => JSONRPCIDLike;
-
 export interface ClientOptions {
-  version?: number;
+  version?: JSONRPCVersion;
   reviver?: JSONParseReviver;
   replacer?: JSONStringifyReplacer;
   generator?: IDGenerator;
   notificationIdNull?: boolean;
 }
 
-export interface HttpClientOptions extends ClientOptions, http.RequestOptions {}
-
-declare class HttpClient extends Client {
-  constructor(options?: HttpClientOptions);
+export interface HttpClientOptions extends ClientOptions, http.RequestOptions {
+  encoding?: string;
 }
 
 export interface TlsClientOptions extends ClientOptions, tls.ConnectionOptions {
   delimiter?: string;
-}
-
-declare class TlsClient extends Client {
-  constructor(options?: TlsClientOptions);
+  encoding?: string;
 }
 
 export interface TcpClientOptions extends ClientOptions, net.TcpSocketConnectOpts {
   delimiter?: string;
+  encoding?: string;
 }
 
-declare class TcpClient extends Client {
-  constructor(options?: TcpClientOptions);
+export interface HttpsClientOptions extends ClientOptions, https.RequestOptions {
+  encoding?: string;
 }
 
-export interface HttpsClientOptions extends ClientOptions, https.RequestOptions {}
-
-declare class HttpsClient extends Client {
-  constructor(options?: HttpsClientOptions);
-}
+declare class HttpClient extends Client {}
+declare class HttpsClient extends Client {}
+declare class TcpClient extends Client {}
+declare class TlsClient extends Client {}
 
 export interface WebsocketClientOptions extends ClientOptions {
   url?: string;
@@ -409,36 +405,65 @@ export interface WebsocketClientOptions extends ClientOptions {
   timeout?: number;
 }
 
-declare class WebsocketClient extends Client {
-  constructor(options?: WebsocketClientOptions);
+export interface WebsocketClient extends Client {
+  ws: WebSocket;
+  unlisten(): void;
 }
 
-export type BrowserClientCallServerFunction = (request: string) => Promise<string>;
+type HttpClientConstructor = ConstructorOf<HttpClient, [options?: HttpClientOptions | string]>;
+type HttpsClientConstructor = ConstructorOf<HttpsClient, [options?: HttpsClientOptions | string]>;
+type TcpClientConstructor = ConstructorOf<TcpClient, [options?: TcpClientOptions | string]>;
+type TlsClientConstructor = ConstructorOf<TlsClient, [options?: TlsClientOptions | string]>;
+type WebsocketClientConstructor = ConstructorOf<WebsocketClient, [options?: WebsocketClientOptions]>;
 
-declare class BrowserClient {
-  constructor(callServer: BrowserClientCallServerFunction, options?: ClientOptions);
-  request(method: string, params: RequestParamsLike, id: JSONRPCIDLike | undefined, shouldCall: false): JSONRPCRequest;
-  request(method: string, params: RequestParamsLike, id?: JSONRPCIDLike): Promise<JSONRPCResultLike>;
-  request(method: Array<JSONRPCRequestLike>): Promise<JSONRPCResultLike>;
+export type BrowserClientCallServerFunction = (request: string) => PromiseLike<string | undefined>;
+
+export interface BrowserClient {
+  request(
+    method: string,
+    params: RequestParamsLike,
+    id: JSONRPCIDLike | null | undefined,
+    shouldCall: false
+  ): JSONRPCRequest;
+  request(method: string, params?: RequestParamsLike, id?: JSONRPCIDLike | null): Promise<JSONRPCResponse | undefined>;
+  request(request: JSONRPCRequest): Promise<JSONRPCResponse | undefined>;
+  request(method: Array<JSONRPCRequestLike>): Promise<JSONRPCBatchResponse | undefined>;
 }
 
-type ClientConstructor = ConstructorOf<Client, [options: ClientOptions] | [server: Server, options?: ClientOptions]> & {
-  http(options?: HttpClientOptions): HttpClient;
-  https(options?: HttpsClientOptions): HttpsClient;
-  tcp(options?: TcpClientOptions): TcpClient;
-  tls(options?: TlsClientOptions): TlsClient;
-  websocket(options?: WebsocketClientOptions): WebsocketClient;
-  browser(callServer: BrowserClientCallServerFunction, options?: ClientOptions): BrowserClient;
+export type BrowserClientConstructor = ConstructorOf<
+  BrowserClient,
+  [callServer: BrowserClientCallServerFunction, options?: ClientOptions]
+>;
+
+export interface ServerLike {
+  call(request: JSONRPCRequestLike, callback?: (...args: any[]) => void): void;
+}
+
+export type ClientConstructor = ConstructorOf<
+  Client,
+  [] | [options: ClientOptions] | [server: ServerLike, options?: ClientOptions]
+> & {
+  http: HttpClientConstructor;
+  https: HttpsClientConstructor;
+  tcp: TcpClientConstructor;
+  tls: TlsClientConstructor;
+  websocket: WebsocketClientConstructor;
 };
 
 export interface Client extends events.EventEmitter {
-  request(method: string, params: RequestParamsLike, id: JSONRPCIDLike | undefined, shouldCall: false): JSONRPCRequest;
-  request(method: string, params: RequestParamsLike, id?: JSONRPCIDLike): Promise<JSONRPCResultLike>;
-  request(method: Array<JSONRPCRequestLike>): Promise<JSONRPCResultLike>;
+  server?: ServerLike;
+  request(
+    method: string,
+    params: RequestParamsLike,
+    id: JSONRPCIDLike | null | undefined,
+    shouldCall: false
+  ): JSONRPCRequest;
+  request(method: string, params?: RequestParamsLike, id?: JSONRPCIDLike | null): Promise<JSONRPCResponse | undefined>;
+  request(request: JSONRPCRequest): Promise<JSONRPCResponse | undefined>;
+  request(method: Array<JSONRPCRequestLike>): Promise<JSONRPCBatchResponse | undefined>;
 }
 
 export declare const Client: ClientConstructor;
 
-// lowercase Client
 export type client = Client;
 export declare const client: ClientConstructor;

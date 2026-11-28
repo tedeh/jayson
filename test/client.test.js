@@ -11,6 +11,17 @@ describe('jayson.client', function () {
     client.should.be.instanceof(jayson.client);
   });
 
+  it('should treat a single server-like object as a server and plain objects as options', function () {
+    const server = { call: function () {} };
+
+    jayson.Client(server).server.should.equal(server);
+    new jayson.Client(server).server.should.equal(server);
+
+    const client = new jayson.Client({ version: 1 });
+    should(client.server).not.exist;
+    client.options.version.should.equal(1);
+  });
+
   it('should return a raw request if not passed a server', function () {
     const client = new jayson.Client();
     const request = client.request('add', [11, 9]);
@@ -40,6 +51,20 @@ describe('jayson.client', function () {
     const client = jayson.client(server, support.server.options());
 
     describe('common tests', suites.getCommonForClient(client));
+
+    it('should dispatch a raw request object', function (done) {
+      const request = client.request('add', [7, 8]);
+
+      client
+        .request(request, function (err, response) {
+          if (err) {
+            return done(err);
+          }
+          response.should.containDeep({ id: request.id, result: 15 });
+          done();
+        })
+        .should.equal(request);
+    });
 
     it('should not talk to a version 2.0 server when client is 1.0', function (done) {
       client.options.version = 1; // change option

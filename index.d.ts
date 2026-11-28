@@ -8,7 +8,7 @@ import WebSocket = require('isomorphic-ws');
 
 import * as connect from 'connect';
 
-type ConstructorOf<Proto, CtorArgs extends any[]> = {
+type ConstructorOf<Proto, CtorArgs extends unknown[]> = {
   (...args: CtorArgs): Proto;
   new (...args: CtorArgs): Proto;
   prototype: Proto;
@@ -31,7 +31,7 @@ export interface GenerateRequestOptions {
   generator?: IDGenerator;
 }
 
-export type JSONRPCParams = Array<any> | object;
+export type JSONRPCParams = Array<unknown> | object;
 
 export interface GeneratedRequest {
   jsonrpc?: '2.0';
@@ -85,15 +85,15 @@ export declare class Utils {
 
   static isMethod(request: http.IncomingMessage, method: string): boolean;
 
-  static walk(obj: object, key: string, fn: (key: string, value: any) => any): object;
+  static walk(obj: object, key: string, fn: (key: string, value: unknown) => unknown): unknown;
 
-  static once<T extends (...args: any[]) => any>(fn: T): T;
+  static once<T extends (...args: never[]) => unknown>(fn: T): T;
 
-  static isPlainObject(obj: any): boolean;
+  static isPlainObject(obj: unknown): boolean;
 
-  static toArray(obj: any): Array<any>;
+  static toArray(obj: unknown): Array<unknown>;
 
-  static toPlainObject(obj: any): object;
+  static toPlainObject(obj: unknown): object;
 
   static pick(obj: object, keys: string[]): object;
 
@@ -121,16 +121,16 @@ type UtilsJSON = {
 };
 
 type UtilsRequest = {
-  isBatch(request: any): boolean;
-  isNotification(request: any): boolean;
-  isValidVersionTwoRequest(request: any): boolean;
-  isValidVersionOneRequest(request: any): boolean;
-  isValidRequest(request: any, version?: number): boolean;
+  isBatch(request: unknown): boolean;
+  isNotification(request: unknown): boolean;
+  isValidVersionTwoRequest(request: unknown): boolean;
+  isValidVersionOneRequest(request: unknown): boolean;
+  isValidRequest(request: unknown, version?: number): boolean;
 };
 
 type UtilsResponse = {
-  isValidError(error: any, version?: number): boolean;
-  isValidResponse(response: any, version?: number): boolean;
+  isValidError(error: unknown, version?: number): boolean;
+  isValidResponse(response: unknown, version?: number): boolean;
 };
 
 export type RequestParamsLike = JSONRPCParams | null | undefined;
@@ -145,7 +145,7 @@ export type JSONRPCErrorLike = Error | JSONRPCError;
 
 export interface JSONRPCVersionOneRequest {
   method: string;
-  params: Array<any>;
+  params: Array<unknown>;
   id: JSONRPCIDLike | null;
 }
 
@@ -159,7 +159,7 @@ export interface JSONRPCVersionTwoRequest {
 export type JSONRPCRequest = JSONRPCVersionOneRequest | JSONRPCVersionTwoRequest;
 
 export interface JSONRPCVersionOneResponseWithResult {
-  result: any;
+  result: JSONRPCResultLike;
   error: null;
   id: JSONRPCIDLike | null;
 }
@@ -174,7 +174,7 @@ export type JSONRPCVersionOneResponse = JSONRPCVersionOneResponseWithError | JSO
 
 export interface JSONRPCVersionTwoResponseWithResult {
   jsonrpc: '2.0';
-  result: any;
+  result: JSONRPCResultLike;
   id: JSONRPCIDLike | null;
 }
 
@@ -196,14 +196,14 @@ export type JSONRPCIDLike = number | string;
 
 export type JSONRPCRequestLike = JSONRPCRequest | string;
 
-export type JSONRPCResultLike = any;
+export type JSONRPCResultLike = unknown;
 
 export interface JSONRPCCallbackTypePlain {
   (err?: Error | null, response?: JSONRPCResponse): void;
 }
 
 export interface JSONRPCCallbackTypeSugared {
-  (err?: Error | null, error?: any, result?: JSONRPCResultLike): void;
+  (err?: Error | null, error?: unknown, result?: JSONRPCResultLike): void;
 }
 
 export type JSONRPCCallbackType = JSONRPCCallbackTypePlain | JSONRPCCallbackTypeSugared;
@@ -229,7 +229,7 @@ export interface MethodHandlerContext {
 }
 
 export type MethodHandlerType = MethodHandlerContext | MethodHandler;
-export type MethodOptionsParamsLike = Array<any> | Object | object;
+export type MethodOptionsParamsLike = Array<unknown> | Object | object;
 
 export interface MethodOptions {
   handler?: MethodHandlerType;
@@ -245,8 +245,13 @@ type MethodConstructor = ConstructorOf<
 export interface Method {
   getHandler(): MethodHandlerType;
   setHandler(handler: MethodHandlerType): void;
-  execute(server: Server, requestParams: RequestParamsLike, callback: MethodExecuteCallbackType): any;
-  execute(server: Server, requestParams: RequestParamsLike, context: object, callback: MethodExecuteCallbackType): any;
+  execute(server: Server, requestParams: RequestParamsLike, callback: MethodExecuteCallbackType): unknown;
+  execute(
+    server: Server,
+    requestParams: RequestParamsLike,
+    context: object,
+    callback: MethodExecuteCallbackType
+  ): unknown;
 }
 
 export declare const Method: MethodConstructor;
@@ -360,8 +365,8 @@ export interface WebsocketServerOptions extends ServerOptions, WebSocket.ServerO
   wss?: WebSocket.Server;
 }
 
-type JSONParseReviver = (key: string, value: any) => any;
-type JSONStringifyReplacer = (key: string, value: any) => any;
+type JSONParseReviver = (key: string, value: unknown) => unknown;
+type JSONStringifyReplacer = (key: string, value: unknown) => unknown;
 
 export interface ClientOptions {
   version?: JSONRPCVersion;
@@ -432,7 +437,8 @@ export type BrowserClientConstructor = ConstructorOf<
 >;
 
 export interface ServerLike {
-  call(request: JSONRPCRequestLike, callback?: (...args: any[]) => void): void;
+  call(request: JSONRPCRequestLike, callback?: ServerCallCallbackType): void;
+  call(request: Array<JSONRPCRequestLike>, callback?: ServerBatchCallCallbackType): void;
 }
 
 export type ClientConstructor = ConstructorOf<

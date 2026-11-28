@@ -156,14 +156,8 @@ export function test_example_9() {
   ];
 
   client.request(batch).then(function (responses) {
-    if (responses) {
-      if ('result' in responses[0]) {
-        console.log(responses[0].result); // 15
-      }
-      if ('result' in responses[1]) {
-        console.log(responses[1].result); // 35
-      }
-    }
+    console.log(responses?.[0] && 'result' in responses[0] ? responses[0].result : undefined); // 15
+    console.log(responses?.[1] && 'result' in responses[1] ? responses[1].result : undefined); // 35
   });
 }
 
@@ -769,6 +763,13 @@ export function test_Utils() {
   jayson.Utils.Request.isBatch([]);
   jayson.Utils.Request.isValidRequest({});
 
+  const once = jayson.Utils.once((value: number): string => value.toFixed());
+  const _onceResult: string = once(1);
+  const _values: unknown[] = jayson.Utils.toArray({ first: 1, second: 'two' });
+  const result: jayson.JSONRPCResultLike = { value: true };
+  // @ts-expect-error JSON-RPC results require narrowing before use
+  result.toString();
+
   jayson.Utils.JSON.stringify({}, null, function (err?: Error, str?: string) {});
   jayson.Utils.JSON.stringify({}, {}, function (err?: Error, str?: string) {});
   jayson.Utils.JSON.parse('', null, function (err?: Error, data?: object) {});
@@ -802,21 +803,17 @@ export function test_clientBrowser() {
     version: 2,
   });
 
-  client.request(
-    'multiply',
-    [5, 5],
-    function (err?: Error | null, error?: jayson.JSONRPCErrorLike | null, result?: jayson.JSONRPCResultLike) {
-      if (err) {
-        throw err;
-      }
-      console.log(result); // 25
+  client.request('multiply', [5, 5], function (err?: Error | null, error?: unknown, result?: jayson.JSONRPCResultLike) {
+    if (err) {
+      throw err;
     }
-  );
+    console.log(result); // 25
+  });
   client.request(
     'multiply',
     [5, 5],
     '2',
-    function (err?: Error | null, error?: jayson.JSONRPCErrorLike | null, result?: jayson.JSONRPCResultLike) {
+    function (err?: Error | null, error?: unknown, result?: jayson.JSONRPCResultLike) {
       if (err) {
         throw err;
       }
@@ -880,9 +877,7 @@ export async function test_server_and_method_callp() {
   const response = await server.callp(request).catch((err) => {
     console.error(err);
   });
-  if (response && 'result' in response) {
-    console.log(response.result);
-  }
+  console.log(response?.result);
 }
 
 export async function test_server_and_method_callp_promise() {
@@ -893,9 +888,7 @@ export async function test_server_and_method_callp_promise() {
   const response = await server.callp(request).catch((err) => {
     console.error(err);
   });
-  if (response && 'result' in response) {
-    console.log(response.result);
-  }
+  console.log(response?.result);
 }
 
 export function test_websocket() {

@@ -2,6 +2,7 @@
 
 const should = require('should');
 const jayson = require('./../');
+const support = require('./support');
 
 describe('jayson.method', function () {
   const Method = jayson.Method;
@@ -46,6 +47,32 @@ describe('jayson.method', function () {
       let server = null;
       beforeEach(function () {
         server = new jayson.Server();
+      });
+
+      describe('omitted params', function () {
+        const { echo } = support.server.methods();
+
+        it('should set each declared parameter to undefined', function (done) {
+          method = new Method(echo, { params: ['a', 'b'] });
+          method.execute(server, undefined, function (err, args) {
+            if (err) {
+              return done(err);
+            }
+            should(args).eql({ a: undefined, b: undefined });
+            done();
+          });
+        });
+
+        it('should apply all declared defaults', function (done) {
+          method = new Method(echo, { params: { a: 2, b: 5 } });
+          method.execute(server, undefined, function (err, args) {
+            if (err) {
+              return done(err);
+            }
+            should(args).eql({ a: 2, b: 5 });
+            done();
+          });
+        });
       });
 
       describe('options.params Array', function () {

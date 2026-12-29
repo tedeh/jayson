@@ -16,6 +16,10 @@ exports.server.keys = () => ({
  * Methods for the common test server
  */
 exports.server.methods = () => ({
+  echo: function (args, callback) {
+    callback(null, args);
+  },
+
   error: function (args, callback) {
     callback(this.error(-1000, 'An error message'));
   },
